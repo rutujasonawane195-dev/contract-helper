@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClauseGuard — AI Contract Helper</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <!-- Top Navigation -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-white shadow">
+            CG
+          </div>
+          <div>
+            <span class="font-semibold text-lg tracking-tight">ClauseGuard</span>
+            <span class="hidden sm:inline-block ml-2 text-xs text-slate-300 bg-slate-800 px-2 py-0.5 rounded">
+              AI Contract Helper
+            </span>
+          </div>
+        </div>
+
+        <!-- Desktop Nav -->
+        <nav class="hidden md:flex items-center gap-1" aria-label="Primary Navigation">
+          <button type="button" data-nav="dashboard" class="nav-btn px-3 py-2 rounded-md text-sm font-medium transition">
+            Dashboard
+          </button>
+          <button type="button" data-nav="detail" class="nav-btn px-3 py-2 rounded-md text-sm font-medium transition">
+            Contract Detail
+          </button>
+          <button type="button" data-nav="notes" class="nav-btn px-3 py-2 rounded-md text-sm font-medium transition">
+            Case Notes
+          </button>
+          <button type="button" data-nav="chat" class="nav-btn px-3 py-2 rounded-md text-sm font-medium transition">
+            Agent Chat
+          </button>
+        </nav>
+
+        <!-- Mobile menu toggle -->
+        <button id="mobile-menu-btn" type="button" class="md:hidden p-2 rounded-md text-slate-300 hover:text-white hover:bg-slate-800" aria-label="Toggle Menu">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Mobile Nav Drawer -->
+      <nav id="mobile-nav" class="hidden md:hidden pb-3 space-y-1">
+        <button type="button" data-nav="dashboard" class="nav-btn block w-full text-left px-3 py-2 rounded-md text-sm font-medium">
+          Dashboard
+        </button>
+        <button type="button" data-nav="detail" class="nav-btn block w-full text-left px-3 py-2 rounded-md text-sm font-medium">
+          Contract Detail
+        </button>
+        <button type="button" data-nav="notes" class="nav-btn block w-full text-left px-3 py-2 rounded-md text-sm font-medium">
+          Case Notes
+        </button>
+        <button type="button" data-nav="chat" class="nav-btn block w-full text-left px-3 py-2 rounded-md text-sm font-medium">
+          Agent Chat
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Global Alert Banner -->
+  <div id="alert-container" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 mt-4 hidden">
+    <div id="alert-box" class="rounded-lg p-4 border flex items-start justify-between gap-3 shadow-sm">
+      <div class="flex items-start gap-3">
+        <span id="alert-icon" class="font-bold text-sm mt-0.5"></span>
+        <p id="alert-message" class="text-sm font-medium"></p>
+      </div>
+      <button id="alert-close" type="button" class="text-sm font-semibold opacity-70 hover:opacity-100" aria-label="Dismiss alert">
+        Dismiss
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Page 1: Dashboard -->
+    <section id="page-dashboard" class="page-section space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Contracts Dashboard</h1>
+            <p class="text-sm text-slate-600 mt-1">
+              Upload a PDF or DOCX contract (max 10 MB) to summarise key terms, detect risky clauses, and prepare negotiation points.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <input id="contract-file-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />
+            <button id="upload-trigger-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span>Upload Contract</span>
+            </button>
+            <button id="refresh-contracts-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition">
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <div id="upload-spinner" class="hidden mt-4 flex items-center gap-2 text-sm text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-3">
+          <span class="spinner"></span>
+          <span>Uploading contract safely to storage...</span>
+        </div>
+      </div>
+
+      <!-- Contracts List -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-base font-semibold text-slate-900">Your Contracts</h2>
+          <span id="contracts-count" class="text-xs font-medium text-slate-500">0 contracts</span>
+        </div>
+
+        <div id="dashboard-loading" class="hidden p-8 flex items-center justify-center gap-3 text-slate-600 text-sm">
+          <span class="spinner"></span>
+          <span>Loading contracts...</span>
+        </div>
+
+        <div id="contracts-empty" class="hidden p-10 text-center">
+          <p class="text-slate-600 font-medium">No contracts uploaded yet.</p>
+          <p class="text-sm text-slate-500 mt-1">Click "Upload Contract" above to get started with a PDF or DOCX file.</p>
+        </div>
+
+        <div id="contracts-table-wrapper" class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-6 py-3">Contract File</th>
+                <th class="px-6 py-3">Uploaded</th>
+                <th class="px-6 py-3">Size</th>
+                <th class="px-6 py-3">Risk Level</th>
+                <th class="px-6 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="contracts-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 2: Contract Detail -->
+    <section id="page-detail" class="page-section hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div class="space-y-1">
+            <button id="back-to-dashboard-btn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+              &larr; Back to Dashboard
+            </button>
+            <div class="flex flex-wrap items-center gap-3">
+              <h1 id="detail-filename" class="text-2xl font-bold text-slate-900">Select a Contract</h1>
+              <span id="detail-risk-badge" class="hidden"></span>
+            </div>
+            <p id="detail-meta" class="text-xs text-slate-500"></p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="detail-contract-select" aria-label="Select contract" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-800">
+              <option value="">-- Choose a contract --</option>
+            </select>
+            <button id="analyse-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg shadow-sm transition">
+              <span>Analyse</span>
+            </button>
+            <button id="generate-email-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg shadow-sm transition">
+              <span>Generate negotiation email</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="detail-spinner" class="hidden mt-4 flex items-center gap-2 text-sm text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-3">
+          <span class="spinner"></span>
+          <span id="detail-spinner-text">Running AI contract analysis...</span>
+        </div>
+      </div>
+
+      <div id="detail-empty-state" class="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-600">
+        Select a contract from the dropdown or Dashboard to view its summary, risk report, and negotiation email.
+      </div>
+
+      <div id="detail-content" class="hidden space-y-6">
+        <!-- Summary Card -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-slate-900">Contract Summary</h2>
+            <span class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded">AI assistance, not legal advice.</span>
+          </div>
+          <div id="summary-placeholder" class="text-sm text-slate-500">
+            Not analysed yet. Click <strong>Analyse</strong> above to extract key terms and run risk checks.
+          </div>
+          <div id="summary-grid" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
+              <div class="text-xs font-semibold uppercase text-slate-500">Parties</div>
+              <div id="sum-parties" class="mt-1 text-slate-800 font-medium"></div>
+            </div>
+            <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
+              <div class="text-xs font-semibold uppercase text-slate-500">Effective Date</div>
+              <div id="sum-effective-date" class="mt-1 text-slate-800 font-medium"></div>
+            </div>
+            <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
+              <div class="text-xs font-semibold uppercase text-slate-500">Term</div>
+              <div id="sum-term" class="mt-1 text-slate-800 font-medium"></div>
+            </div>
+            <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
+              <div class="text-xs font-semibold uppercase text-slate-500">Payment Terms</div>
+              <div id="sum-payment" class="mt-1 text-slate-800 font-medium"></div>
+            </div>
+            <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-100 md:col-span-2">
+              <div class="text-xs font-semibold uppercase text-slate-500">Key Obligations</div>
+              <ul id="sum-obligations" class="mt-1 list-disc list-inside text-slate-800 space-y-1"></ul>
+            </div>
+            <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-100 md:col-span-2">
+              <div class="text-xs font-semibold uppercase text-slate-500">Termination</div>
+              <div id="sum-termination" class="mt-1 text-slate-800"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Risk Table Card -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Risky Clauses Report</h2>
+              <p class="text-xs text-slate-500">Combined deterministic rule checks and AI review. AI assistance, not legal advice.</p>
+            </div>
+            <span id="risk-flag-count" class="text-xs font-medium text-slate-600"></span>
+          </div>
+          <div id="risk-placeholder" class="p-6 text-sm text-slate-500">
+            Run <strong>Analyse</strong> to inspect the contract against the 9 risk checklist categories.
+          </div>
+          <div id="risk-table-wrapper" class="hidden overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-5 py-3">Severity</th>
+                  <th class="px-5 py-3">Category</th>
+                  <th class="px-5 py-3">Flagged Clause</th>
+                  <th class="px-5 py-3">Why It Matters</th>
+                  <th class="px-5 py-3">Safer Alternative</th>
+                </tr>
+              </thead>
+              <tbody id="risk-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Negotiation Email Card -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Negotiation Email Draft</h2>
+              <p class="text-xs text-slate-500">Tailored to the flagged clauses. AI assistance, not legal advice.</p>
+            </div>
+            <button id="copy-email-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg transition">
+              Copy to clipboard
+            </button>
+          </div>
+          <div id="email-placeholder" class="text-sm text-slate-500">
+            Click <strong>Generate negotiation email</strong> to draft a professional revision request.
+          </div>
+          <pre id="email-output" class="hidden whitespace-pre-wrap font-sans text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-lg p-4 leading-relaxed"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 3: Case Notes -->
+    <section id="page-notes" class="page-section hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Case Notes</h1>
+            <p class="text-sm text-slate-600 mt-1">Record negotiation decisions, client feedback, and search across all contracts.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="notes-contract-select" aria-label="Select contract for notes" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-800">
+              <option value="">-- Choose a contract --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Search Bar -->
+        <form id="notes-search-form" class="mt-5 flex flex-col sm:flex-row gap-2">
+          <input id="notes-search-input" type="text" placeholder="Search across all case notes (e.g. liability, net 30)..." class="flex-1 px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-lg transition">
+            Search Notes
+          </button>
+          <button id="notes-clear-search-btn" type="button" class="hidden px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition">
+            Clear
+          </button>
+        </form>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Add Note Form -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 h-fit">
+          <h2 class="text-base font-semibold text-slate-900 mb-3">Add a Case Note</h2>
+          <form id="add-note-form" class="space-y-3">
+            <textarea id="new-note-input" rows="4" placeholder="Write a case note for the selected contract..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            <button id="add-note-btn" type="submit" class="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition">
+              Save Note
+            </button>
+          </form>
+        </div>
+
+        <!-- Notes List -->
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 id="notes-list-heading" class="text-base font-semibold text-slate-900">Contract Notes</h2>
+            <span id="notes-loading" class="hidden inline-flex items-center gap-2 text-xs text-slate-500">
+              <span class="spinner"></span> Loading...
+            </span>
+          </div>
+          <div id="notes-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 4: Agent Chat -->
+    <section id="page-chat" class="page-section hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Contract Agent Chat</h1>
+            <p class="text-sm text-slate-600 mt-1">Ask ClauseGuard questions about clauses, risks, or termination rules. AI assistance, not legal advice.</p>
+          </div>
+          <select id="chat-contract-select" aria-label="Select contract for chat" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-800">
+            <option value="">-- Choose a contract --</option>
+          </select>
+        </div>
+
+        <!-- Suggested Prompts -->
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="button" class="chat-prompt-chip text-xs px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 transition">
+            What happens if I terminate early?
+          </button>
+          <button type="button" class="chat-prompt-chip text-xs px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 transition">
+            Who owns the intellectual property?
+          </button>
+          <button type="button" class="chat-prompt-chip text-xs px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 transition">
+            What are the biggest risks in this contract?
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col h-[520px]">
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-4">
+          <div class="text-sm text-slate-500 text-center py-12">
+            Select a contract above and ask a question to start chatting with ClauseGuard.
+          </div>
+        </div>
+
+        <div id="chat-typing" class="hidden px-6 py-2 text-xs text-indigo-700 bg-indigo-50 border-t border-indigo-100 flex items-center gap-2">
+          <span class="spinner"></span>
+          <span>ClauseGuard agent is reviewing the contract...</span>
+        </div>
+
+        <form id="chat-form" class="p-4 border-t border-slate-200 flex gap-2">
+          <input id="chat-input" type="text" placeholder="Ask a question about the selected contract..." class="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="chat-send-btn" type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition">
+            Send
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <h3 id="confirm-title" class="text-lg font-semibold text-slate-900">Confirm Delete</h3>
+      <p id="confirm-body" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>ClauseGuard &mdash; AI Contract Helper for Freelancers &amp; Small Businesses</span>
+      <span class="font-medium text-slate-600">AI assistance, not legal advice.</span>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

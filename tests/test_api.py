@@ -198,6 +198,20 @@ def test_contract_analyse_email_notes_and_chat_flow(client, monkeypatch):
     assert client.get(f"/api/contracts/{contract_id}").status_code == 404
 
 
+def test_frontend_static_assets_served(client):
+    index_res = client.get("/")
+    assert index_res.status_code == 200
+    assert "ClauseGuard" in index_res.text
+    assert "/static/app.js" in index_res.text
+
+    js_res = client.get("/static/app.js")
+    assert js_res.status_code == 200
+    assert "AI assistance, not legal advice." in js_res.text
+
+    css_res = client.get("/static/styles.css")
+    assert css_res.status_code == 200
+
+
 def test_empty_docx_returns_422_on_analyse(client):
     empty_docx = _make_docx_bytes([])
     upload_res = client.post(
