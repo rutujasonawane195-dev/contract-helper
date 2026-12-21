@@ -144,13 +144,18 @@ def upload_contract_file(
     return s3_key
 
 
+def _is_within_dir(target: Path, base_dir: Path) -> bool:
+    """Return True only when target resolves inside base_dir (prevents prefix/traversal bugs)."""
+    return target.resolve().is_relative_to(base_dir.resolve())
+
+
 def download_contract_file(s3_key: str) -> bytes:
     """Download raw contract file bytes by storage key."""
     if get_storage_backend() == "local":
         with _LOCAL_LOCK:
             files_dir, _, _ = _ensure_local_dirs()
             target = (files_dir / s3_key).resolve()
-            if not str(target).startswith(str(files_dir.resolve())):
+            if not _is_within_dir(target, files_dir):
                 raise ValueError("Invalid storage key path.")
             if not target.exists():
                 raise FileNotFoundError(f"Contract file not found: {s3_key}")
@@ -175,7 +180,7 @@ def delete_contract_file(s3_key: str) -> None:
         with _LOCAL_LOCK:
             files_dir, _, _ = _ensure_local_dirs()
             target = (files_dir / s3_key).resolve()
-            if str(target).startswith(str(files_dir.resolve())) and target.exists():
+            if _is_within_dir(target, files_dir) and target.exists():
                 target.unlink()
                 parent = target.parent
                 if parent != files_dir and parent.exists() and not any(parent.iterdir()):

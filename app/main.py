@@ -100,7 +100,7 @@ def _validate_upload(file: UploadFile, data: bytes) -> tuple[str, str]:
 
     if len(data) > MAX_FILE_SIZE_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            status_code=413,  # Content Too Large
             detail="File size exceeds the 10 MB limit.",
         )
 
@@ -117,7 +117,7 @@ def _handle_agent_error(exc: Exception) -> HTTPException:
     if isinstance(exc, agent.ContractNotFoundError):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     if isinstance(exc, agent.EmptyContractTextError):
-        return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+        return HTTPException(status_code=422, detail=str(exc))  # Unprocessable Content
     if isinstance(exc, agent.MissingApiKeyError):
         return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
     if isinstance(exc, ValueError):
@@ -232,7 +232,7 @@ def analyse_contract(contract_id: str) -> AnalysisResponse:
     except Exception as exc:
         logger.error("Unexpected error analysing contract_id=%s: %s", contract_id, type(exc).__name__)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=422,  # Unprocessable Content
             detail=f"Could not process contract file: {exc}",
         ) from exc
 

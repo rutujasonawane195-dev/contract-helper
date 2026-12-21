@@ -416,7 +416,8 @@
           .join("");
       }
     } else {
-      $("risk-placeholder").textContent = "Run Analyse to inspect the contract against the 9 risk checklist categories.";
+      $("risk-placeholder").innerHTML =
+        "Run <strong>Analyse</strong> to inspect the contract against the 9 risk checklist categories.";
       $("risk-placeholder").classList.remove("hidden");
       $("risk-table-wrapper").classList.add("hidden");
       $("risk-flag-count").textContent = "";
@@ -489,6 +490,8 @@
     }
   }
 
+  let copyFeedbackTimer = null;
+
   async function copyEmailToClipboard() {
     const text = $("email-output").textContent || "";
     if (!text) return;
@@ -506,10 +509,11 @@
         document.body.removeChild(tmp);
       }
       const btn = $("copy-email-btn");
-      const original = btn.textContent;
       btn.textContent = "Copied!";
-      setTimeout(() => {
-        btn.textContent = original;
+      if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer);
+      copyFeedbackTimer = setTimeout(() => {
+        btn.textContent = "Copy to clipboard";
+        copyFeedbackTimer = null;
       }, 2000);
     } catch (_err) {
       showAlert("Could not copy automatically. Please select and copy the email text manually.", "error");
@@ -852,6 +856,8 @@
         $("chat-input").value = text;
         if (state.selectedContractId) {
           sendChatMessage(text);
+        } else {
+          showAlert("Please select a contract before asking a question.", "info");
         }
       });
     });

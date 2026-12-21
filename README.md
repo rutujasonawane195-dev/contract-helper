@@ -142,7 +142,8 @@ contract-helper/
 All unit and integration tests mock Gemini calls and use `moto` for S3/DynamoDB, so no AWS account or API key is required to run `pytest`:
 
 ```bash
-.venv/bin/python -m pytest -v
+.venv/bin/pytest -v
+# or: .venv/bin/python -m pytest -v
 ```
 
 Test coverage includes:
@@ -178,6 +179,8 @@ Replace placeholders such as `<AWS_REGION>`, `<AWS_ACCOUNT_ID>`, and `<UNIQUE_BU
 ### 1. Create the S3 Bucket
 
 ```bash
+# Note: For any region OTHER than us-east-1, add:
+#   --create-bucket-configuration LocationConstraint=<AWS_REGION>
 aws s3api create-bucket \
   --bucket <UNIQUE_BUCKET_NAME> \
   --region <AWS_REGION>

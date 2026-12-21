@@ -171,3 +171,41 @@ def test_root_adk_agent_definition_and_chat(tmp_path, monkeypatch):
     assert "30 days written notice" in reply
     assert AI_DISCLAIMER in reply
     assert sid.startswith("session-c-agent-1-")
+
+
+def _make_minimal_pdf_bytes(text: str | None) -> bytes:
+    """Build a valid single-page PDF in memory with optional text content."""
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=612, height=792)
+    if text:
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            }
+        )
+        font_ref = writer._add_object(font)
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font_ref})}
+        )
+        safe = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        stream = DecodedStreamObject()
+        stream.set_data(f"BT /F1 12 Tf 72 720 Td ({safe}) Tj ET".encode("latin-1"))
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+def test_extract_pdf_text_and_scanned_empty_pdf():
+    pdf_bytes = _make_minimal_pdf_bytes("Consulting Agreement between Acme Ltd and Jane Doe.")
+    extracted = agent.extract_text_from_bytes("agreement.pdf", "application/pdf", pdf_bytes)
+    assert "Consulting Agreement" in extracted
+
+    blank_pdf = _make_minimal_pdf_bytes(None)
+    with pytest.raises(agent.EmptyContractTextError):
+        agent.extract_text_from_bytes("scanned.pdf", "application/pdf", blank_pdf)
