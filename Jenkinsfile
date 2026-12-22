@@ -37,7 +37,7 @@ pipeline {
         IMAGE_LATEST        = "${ECR_REGISTRY}/${ECR_REPO}:latest"
 
         // Target EC2 deployment settings
-        EC2_HOST            = '<3.111.39.111>'
+        EC2_HOST            = '3.111.39.111'
         EC2_USER            = 'ubuntu'
         CONTAINER_NAME      = 'clauseguard'
 
