@@ -28,8 +28,8 @@ pipeline {
 
     environment {
         // Replace placeholders or override these in Jenkins global / folder environment variables.
-        AWS_REGION          = 'us-east-1'
-        AWS_ACCOUNT_ID      = 'REPLACE_WITH_AWS_ACCOUNT_ID'
+        AWS_REGION          = 'ap-south-1'
+        AWS_ACCOUNT_ID      = '442123849331'
         ECR_REPO            = 'clauseguard'
         ECR_REGISTRY        = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
         IMAGE_TAG           = "${env.BUILD_NUMBER}"
@@ -37,12 +37,12 @@ pipeline {
         IMAGE_LATEST        = "${ECR_REGISTRY}/${ECR_REPO}:latest"
 
         // Target EC2 deployment settings
-        EC2_HOST            = 'REPLACE_WITH_EC2_PUBLIC_IP_OR_DNS'
+        EC2_HOST            = '<3.111.39.111>'
         EC2_USER            = 'ubuntu'
         CONTAINER_NAME      = 'clauseguard'
 
         // Runtime config passed to the EC2 container (data lives in S3 + DynamoDB)
-        S3_BUCKET           = 'REPLACE_WITH_S3_BUCKET_NAME'
+        S3_BUCKET           = 'clauseguard-contracts-rutuja-2026'
         DDB_CONTRACTS_TABLE = 'clauseguard-contracts'
         DDB_NOTES_TABLE     = 'clauseguard-notes'
         GEMINI_MODEL        = 'gemini-2.0-flash'
