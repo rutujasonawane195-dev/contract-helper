@@ -98,7 +98,7 @@ pipeline {
 
         stage('Deploy to EC2') {
             steps {
-                sshagent(credentials: ['ec2-ssh-key']) {
+                withCredentials([file(credentialsId: 'ec2-key-file', variable: 'KEY')]) { 
                     sh '''
                         set -e
                         ssh -o StrictHostKeyChecking=accept-new "${EC2_USER}@${EC2_HOST}" bash -s <<EOF
