@@ -95,13 +95,12 @@ pipeline {
                 }
             }
         }
-
         stage('Deploy to EC2') {
             steps {
-                withCredentials([file(credentialsId: 'ec2-key-file', variable: 'KEY')]) { 
+                withCredentials([file(credentialsId: 'ec2-key-file', variable: 'KEY')]) {
                     sh '''
                         set -e
-                        ssh -o StrictHostKeyChecking=accept-new "${EC2_USER}@${EC2_HOST}" bash -s <<EOF
+                        ssh -i "$KEY" -o StrictHostKeyChecking=accept-new "${EC2_USER}@${EC2_HOST}" bash -s <<EOF
                             set -euo pipefail
 
                             # Authenticate EC2 Docker to ECR using the EC2 IAM role
@@ -116,7 +115,7 @@ pipeline {
 
                             # Fetch Gemini API key securely from SSM Parameter Store without echoing it
                             set +x
-                            GEMINI_KEY=\$(aws ssm get-parameter \
+                            GEMINI_KEY=\\$(aws ssm get-parameter \
                                 --region "${AWS_REGION}" \
                                 --name "${SSM_GEMINI_PARAM}" \
                                 --with-decryption \
@@ -133,7 +132,7 @@ pipeline {
                                 -e DDB_CONTRACTS_TABLE="${DDB_CONTRACTS_TABLE}" \
                                 -e DDB_NOTES_TABLE="${DDB_NOTES_TABLE}" \
                                 -e GEMINI_MODEL="${GEMINI_MODEL}" \
-                                -e GEMINI_API_KEY="\${GEMINI_KEY}" \
+                                -e GEMINI_API_KEY="\\${GEMINI_KEY}" \
                                 "${IMAGE_URI}"
                             unset GEMINI_KEY
 
