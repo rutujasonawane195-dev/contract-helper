@@ -105,7 +105,7 @@ contract-helper/
 | `DDB_CONTRACTS_TABLE` | When `aws` | `clauseguard-contracts` | DynamoDB table name for contracts, summaries, and risk reports |
 | `DDB_NOTES_TABLE` | When `aws` | `clauseguard-notes` | DynamoDB table name for case notes |
 | `GEMINI_API_KEY` | For AI calls | `""` | Gemini API key (fetched from SSM Parameter Store on EC2) |
-| `GEMINI_MODEL` | No | `gemini-2.0-flash` | Gemini model ID used by Google ADK and `google-genai` |
+| `GEMINI_MODEL` | No | `gemini-3.8-flash` | Gemini model ID used by Google ADK and `google-genai` |
 
 ---
 

@@ -187,7 +187,7 @@ _SESSION_SERVICE = InMemorySessionService()
 
 def get_gemini_model() -> str:
     """Return Gemini model name from GEMINI_MODEL env var."""
-    return os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
+    return os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
 
 
 def get_gemini_api_key() -> str:

@@ -45,7 +45,7 @@ pipeline {
         S3_BUCKET           = 'clauseguard-contracts-rutuja-2026'
         DDB_CONTRACTS_TABLE = 'clauseguard-contracts'
         DDB_NOTES_TABLE     = 'clauseguard-notes'
-        GEMINI_MODEL        = 'gemini-2.0-flash'
+        GEMINI_MODEL        = 'gemini-3.8-flash'
         SSM_GEMINI_PARAM    = '/clauseguard/gemini-api-key'
     }
 
