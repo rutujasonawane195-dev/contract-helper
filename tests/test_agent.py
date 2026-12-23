@@ -209,3 +209,25 @@ def test_extract_pdf_text_and_scanned_empty_pdf():
     blank_pdf = _make_minimal_pdf_bytes(None)
     with pytest.raises(agent.EmptyContractTextError):
         agent.extract_text_from_bytes("scanned.pdf", "application/pdf", blank_pdf)
+
+
+def test_gemini_retry_and_fallback_on_503(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", "gemini-flash-lite-latest")
+    monkeypatch.setattr(agent.time, "sleep", lambda _s: None)
+
+    calls: list[str] = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            calls.append(model)
+            if model == "gemini-3.8-flash":
+                raise RuntimeError("503 UNAVAILABLE: high demand")
+            return SimpleNamespace(text='{"parties": ["Acme"], "effective_date": "Today", "term": "1 year", "payment_terms": "Net 30", "key_obligations": [], "termination": "30 days"}')
+
+    monkeypatch.setattr(agent, "_get_genai_client", lambda: SimpleNamespace(models=FakeModels()))
+
+    result = agent._call_gemini_json("Summarise this", agent.ContractSummary)
+    assert result["parties"] == ["Acme"]
+    assert calls == ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-flash-lite-latest"]

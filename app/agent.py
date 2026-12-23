@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -190,6 +191,34 @@ def get_gemini_model() -> str:
     return os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
 
 
+def get_gemini_fallback_models() -> list[str]:
+    """Return ordered list of Gemini models to try if the primary model is unavailable."""
+    primary = get_gemini_model()
+    raw = os.getenv("GEMINI_FALLBACK_MODELS", "gemini-flash-lite-latest")
+    models = [primary]
+    for item in raw.split(","):
+        candidate = item.strip()
+        if candidate and candidate not in models:
+            models.append(candidate)
+    return models
+
+
+def _is_transient_gemini_error(exc: Exception) -> bool:
+    """Return True when Gemini returns a temporary overload, rate-limit, or 5xx error."""
+    text = str(exc).lower()
+    markers = (
+        "503",
+        "unavailable",
+        "high demand",
+        "overloaded",
+        "429",
+        "resource_exhausted",
+        "500",
+        "internal",
+    )
+    return any(marker in text for marker in markers)
+
+
 def get_gemini_api_key() -> str:
     """Return Gemini API key from GEMINI_API_KEY (or GOOGLE_API_KEY fallback)."""
     key = os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip()
@@ -293,12 +322,46 @@ def _parse_json_response(raw_text: str) -> Any:
     return json.loads(cleaned)
 
 
+def _generate_with_retry(
+    client: genai.Client,
+    contents: str,
+    config: types.GenerateContentConfig,
+):
+    """Call Gemini with short retry + fallback model when hitting temporary 503/429 spikes."""
+    models = get_gemini_fallback_models()
+    last_exc: Optional[Exception] = None
+
+    for model_name in models:
+        for attempt in range(2):
+            try:
+                return client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+            except Exception as exc:
+                last_exc = exc
+                if not _is_transient_gemini_error(exc):
+                    raise
+                logger.warning(
+                    "Transient Gemini error on model=%s attempt=%d: %s",
+                    model_name,
+                    attempt + 1,
+                    type(exc).__name__,
+                )
+                if attempt == 0:
+                    time.sleep(1.5)
+        # Continue to the next fallback model after transient failures on this model.
+
+    raise last_exc if last_exc is not None else AgentExecutionError("AI model call failed.")
+
+
 def _call_gemini_json(prompt: str, schema: type[BaseModel]) -> dict[str, Any]:
     """Call Gemini and parse structured JSON conforming to a Pydantic schema."""
     client = _get_genai_client()
     try:
-        response = client.models.generate_content(
-            model=get_gemini_model(),
+        response = _generate_with_retry(
+            client=client,
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.1,
@@ -319,8 +382,8 @@ def _call_gemini_text(prompt: str) -> str:
     """Call Gemini and return plain text output."""
     client = _get_genai_client()
     try:
-        response = client.models.generate_content(
-            model=get_gemini_model(),
+        response = _generate_with_retry(
+            client=client,
             contents=prompt,
             config=types.GenerateContentConfig(temperature=0.3),
         )
@@ -572,11 +635,11 @@ def draft_negotiation_email(contract_id: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def build_root_agent() -> Agent:
+def build_root_agent(model_name: Optional[str] = None) -> Agent:
     """Create the ClauseGuard root ADK agent wired with contract tools."""
     return Agent(
         name="clauseguard_root_agent",
-        model=get_gemini_model(),
+        model=model_name or get_gemini_model(),
         description=(
             "ClauseGuard AI contract helper that extracts contract text, summarises terms, "
             "flags risky clauses, manages case notes, drafts negotiation emails, and answers "
@@ -624,12 +687,6 @@ async def chat_with_agent(
             session_id=active_session_id,
         )
 
-    runner = Runner(
-        agent=build_root_agent(),
-        app_name=APP_NAME,
-        session_service=_SESSION_SERVICE,
-    )
-
     context_prefix = (
         f"[Active Contract ID: {contract.contract_id} | Filename: {contract.filename} | "
         f"Status: {contract.status} | Overall Risk: {contract.overall_risk}]\n"
@@ -642,22 +699,39 @@ async def chat_with_agent(
     )
 
     reply_chunks: list[str] = []
-    try:
-        async for event in runner.run_async(
-            user_id=user_id,
-            session_id=active_session_id,
-            new_message=user_content,
-        ):
-            if event.is_final_response() and event.content and event.content.parts:
-                for part in event.content.parts:
-                    if getattr(part, "text", None):
-                        reply_chunks.append(part.text)
-    except Exception as exc:
-        logger.error("ADK chat execution failed: %s", type(exc).__name__)
-        raise AgentExecutionError(f"Agent chat failed: {exc}") from exc
+    last_exc: Optional[Exception] = None
+    for model_name in get_gemini_fallback_models():
+        reply_chunks = []
+        runner = Runner(
+            agent=build_root_agent(model_name=model_name),
+            app_name=APP_NAME,
+            session_service=_SESSION_SERVICE,
+        )
+        try:
+            async for event in runner.run_async(
+                user_id=user_id,
+                session_id=active_session_id,
+                new_message=user_content,
+            ):
+                if event.is_final_response() and event.content and event.content.parts:
+                    for part in event.content.parts:
+                        if getattr(part, "text", None):
+                            reply_chunks.append(part.text)
+            if reply_chunks:
+                break
+        except Exception as exc:
+            last_exc = exc
+            if _is_transient_gemini_error(exc):
+                logger.warning("Transient ADK chat error on model=%s: %s", model_name, type(exc).__name__)
+                continue
+            logger.error("ADK chat execution failed: %s", type(exc).__name__)
+            raise AgentExecutionError(f"Agent chat failed: {exc}") from exc
 
     final_reply = "\n".join(reply_chunks).strip()
     if not final_reply:
+        if last_exc is not None:
+            logger.error("ADK chat failed on all models: %s", type(last_exc).__name__)
+            raise AgentExecutionError(f"Agent chat failed: {last_exc}") from last_exc
         raise AgentExecutionError("The agent did not return a response.")
 
     return _ensure_disclaimer(final_reply), active_session_id
